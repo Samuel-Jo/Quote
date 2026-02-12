@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StockToday AI 하이브리드 뉴스룸 제안서</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Noto Sans KR', sans-serif; background-color: #f8fafc; color: #1e293b; }
+        
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container { height: 350px; }
+        }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+
+        .fade-in { animation: fadeIn 0.4s ease-out forwards; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .tab-btn { transition: all 0.2s ease; }
+        .tab-btn.active { background-color: #eff6ff; color: #1d4ed8; border-bottom: 2px solid #1d4ed8; }
+        
+        .card-hover:hover { transform: translateY(-2px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+
+    <!-- Header -->
+    <header class="bg-white border-b border-slate-200 z-10 flex-shrink-0">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex justify-between items-center">
+            <div class="flex items-center gap-2">
+                <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold">S</div>
+                <h1 class="text-xl font-bold text-slate-900 tracking-tight">StockToday <span class="text-blue-600 font-light">AI Pivot Proposal</span></h1>
+            </div>
+            <div class="text-sm text-slate-500 hidden md:block">
+                Project: 1인 AI 방송국 구축 (권위 + 효율)
+            </div>
+        </div>
+    </header>
+
+    <div class="flex flex-1 overflow-hidden">
+        <!-- Sidebar Navigation (Desktop) -->
+        <aside class="w-64 bg-slate-50 border-r border-slate-200 hidden md:flex flex-col">
+            <nav class="p-4 space-y-2">
+                <button onclick="app.navigate('quotation')" class="nav-item w-full text-left px-4 py-3 rounded-lg text-sm font-medium text-slate-600 hover:bg-white hover:shadow-sm transition-all flex items-center gap-3 active" data-tab="quotation">
+                    <span>📑</span> 견적서 (Quotation)
+                </button>
+                <button onclick="app.navigate('roi')" class="nav-item w-full text-left px-4 py-3 rounded-lg text-sm font-medium text-slate-600 hover:bg-white hover:shadow-sm transition-all flex items-center gap-3" data-tab="roi">
+                    <span>📊</span> 비용 효율 (ROI)
+                </button>
+                <button onclick="app.navigate('strategy')" class="nav-item w-full text-left px-4 py-3 rounded-lg text-sm font-medium text-slate-600 hover:bg-white hover:shadow-sm transition-all flex items-center gap-3" data-tab="strategy">
+                    <span>🚀</span> 운영 전략 (Strategy)
+                </button>
+                <button onclick="app.navigate('process')" class="nav-item w-full text-left px-4 py-3 rounded-lg text-sm font-medium text-slate-600 hover:bg-white hover:shadow-sm transition-all flex items-center gap-3" data-tab="process">
+                    <span>✅</span> 진행 절차 (Process)
+                </button>
+            </nav>
+            <div class="mt-auto p-6 border-t border-slate-200">
+                <div class="bg-blue-600 text-white rounded-xl p-4 shadow-lg shadow-blue-200">
+                    <p class="text-xs opacity-80 mb-1">Monthly Cost</p>
+                    <p class="text-2xl font-bold">330만원</p>
+                    <p class="text-xs opacity-80 mt-2 pt-2 border-t border-blue-500">기존 대비 89% 절감</p>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 overflow-y-auto bg-white p-4 md:p-8" id="main-content">
+            <!-- Dynamic Content Injected Here -->
+        </main>
+    </div>
+
+    <!-- Mobile Navigation (Bottom) -->
+    <nav class="md:hidden bg-white border-t border-slate-200 flex justify-around p-2 z-20">
+        <button onclick="app.navigate('quotation')" class="p-2 text-slate-500 hover:text-blue-600 flex flex-col items-center text-xs nav-mobile" data-tab="quotation">
+            <span class="text-lg mb-1">📑</span>견적
+        </button>
+        <button onclick="app.navigate('roi')" class="p-2 text-slate-500 hover:text-blue-600 flex flex-col items-center text-xs nav-mobile" data-tab="roi">
+            <span class="text-lg mb-1">📊</span>효율
+        </button>
+        <button onclick="app.navigate('strategy')" class="p-2 text-slate-500 hover:text-blue-600 flex flex-col items-center text-xs nav-mobile" data-tab="strategy">
+            <span class="text-lg mb-1">🚀</span>전략
+        </button>
+        <button onclick="app.navigate('process')" class="p-2 text-slate-500 hover:text-blue-600 flex flex-col items-center text-xs nav-mobile" data-tab="process">
+            <span class="text-lg mb-1">✅</span>절차
+        </button>
+    </nav>
+
+    <script>
+        const app = {
+            state: {
+                currentTab: 'quotation',
+                contractMonths: 6,
+                roiChart: null
+            },
+            
+            data: {
+                quotation: {
+                    title: "월간 운영 견적서 (Monthly Retainer)",
+                    intro: "최소한의 비용으로 최대한의 임팩트를 냅니다. 운영, 마케팅, AI 시스템 비용이 모두 포함된 All-in-One 패키지입니다.",
+                    items: [
+                        { category: "운영 대행", item: "AI 콘텐츠 제작 및 채널 관리", cost: 2500000, desc: "평일 매일(주 5회) 숏폼/주 1회 롱폼, 대본 작성, 썸네일, 데이터 분석 포함" },
+                        { category: "마케팅", item: "고관여 타겟 트래픽 구매", cost: 500000, desc: "IPO/비상장 키워드 타겟팅 광고 집행 (유튜브/구글)" },
+                        { category: "시스템", item: "AI 솔루션 구독료", cost: 300000, desc: "HeyGen(아바타), ElevenLabs(음성), Gemini(분석) 실비 포함" }
+                    ],
+                    total: 3300000
+                },
+                roi: {
+                    title: "비용 효율성 분석 (ROI)",
+                    intro: "전통적인 뉴스룸 운영 방식과 비교했을 때, 매월 2,670만 원의 고정비를 아낄 수 있습니다. 이는 연간 3억 2천만 원에 달하는 금액입니다.",
+                    traditionalCost: 30000000,
+                    aiCost: 3300000
+                },
+                strategy: {
+                    title: "운영 전략 및 타겟팅",
+                    intro: "2026년 IPO 대어(무신사, 토스)를 기다리는 투자자들을 선점합니다. 재미보다는 '돈이 되는 정보'로 신뢰를 구축합니다.",
+                    personas: [
+                        { name: "The Angel (자산가)", focus: "절세 & 포트폴리오", hook: "조특법 14조, 안전 양수도" },
+                        { name: "The Hunter (공격투자)", focus: "IPO 차익 실현", hook: "상장 임박 종목 팩트체크" }
+                    ],
+                    schedule: [
+                        { day: "평일 (월~금)", type: "Shorts", content: "일일 시황 및 비상장 핵심 요약 (매일 자동화 발행)" },
+                        { day: "수요일", type: "Long", content: "심층 분석: 이 기업이 뜬다 (핵심 브리핑)" },
+                        { day: "토요일", type: "AI Q&A", content: "주간 구독자 댓글 취합본 AI 아바타 자동 브리핑" }
+                    ]
+                },
+                process: {
+                    title: "진행 절차 및 특약",
+                    intro: "대표님의 시간은 하루 10분이면 충분합니다. 복잡한 제작 과정은 시스템이 알아서 처리합니다.",
+                    steps: [
+                        { step: "01", title: "계약 및 세팅", desc: "채널 아트 리뉴얼, AI 아바타 생성 (초기비용 무료)" },
+                        { step: "02", title: "CEO 인사이트", desc: "카톡으로 주제/키워드 전송 (Daily 10min)" },
+                        { step: "03", title: "AI 제작 풀가동", desc: "매일 숏폼 대본 작성 -> 음성 합성 -> 영상 렌더링 -> 업로드" },
+                        { step: "04", title: "성과 보고", desc: "매월 말 데이터 분석 및 다음 달 전략 수정" }
+                    ]
+                }
+            },
+
+            init() {
+                this.navigate('quotation');
+            },
+
+            navigate(tabId) {
+                this.state.currentTab = tabId;
+                
+                document.querySelectorAll('.nav-item').forEach(el => {
+                    if (el.dataset.tab === tabId) {
+                        el.classList.add('bg-blue-50', 'text-blue-700', 'font-bold');
+                        el.classList.remove('text-slate-600');
+                    } else {
+                        el.classList.remove('bg-blue-50', 'text-blue-700', 'font-bold');
+                        el.classList.add('text-slate-600');
+                    }
+                });
+
+                document.querySelectorAll('.nav-mobile').forEach(el => {
+                     if (el.dataset.tab === tabId) {
+                        el.classList.add('text-blue-600', 'font-bold');
+                        el.classList.remove('text-slate-500');
+                    } else {
+                        el.classList.remove('text-blue-600', 'font-bold');
+                        el.classList.add('text-slate-500');
+                    }
+                });
+
+                this.renderContent(tabId);
+            },
+
+            renderContent(tabId) {
+                const main = document.getElementById('main-content');
+                const data = this.data[tabId];
+                
+                main.innerHTML = `
+                    <div class="fade-in max-w-4xl mx-auto pb-10">
+                        <div class="mb-8">
+                            <h2 class="text-2xl md:text-3xl font-bold text-slate-900 mb-2">${data.title}</h2>
+                            <p class="text-slate-600 leading-relaxed">${data.intro}</p>
+                        </div>
+                        <div id="tab-content"></div>
+                    </div>
+                `;
+
+                const contentDiv = document.getElementById('tab-content');
+
+                if (tabId === 'quotation') this.renderQuotation(contentDiv);
+                else if (tabId === 'roi') this.renderROI(contentDiv);
+                else if (tabId === 'strategy') this.renderStrategy(contentDiv);
+                else if (tabId === 'process') this.renderProcess(contentDiv);
+            },
+
+            renderQuotation(container) {
+                const data = this.data.quotation;
+                const total6Months = data.total * 6;
+
+                let html = `
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-8">
+                        <div class="bg-slate-50 px-6 py-4 border-b border-slate-200 flex justify-between items-center">
+                            <span class="font-bold text-slate-700">견적 세부 내역</span>
+                            <span class="text-xs text-slate-500 bg-white px-2 py-1 rounded border border-slate-200">VAT 별도</span>
+                        </div>
+                        <div class="divide-y divide-slate-100">
+                `;
+
+                data.items.forEach(item => {
+                    html += `
+                        <div class="p-6 hover:bg-slate-50 transition-colors group">
+                            <div class="flex justify-between items-start mb-2">
+                                <div>
+                                    <span class="inline-block px-2 py-0.5 rounded text-xs font-bold bg-slate-100 text-slate-600 mb-2">${item.category}</span>
+                                    <h3 class="font-bold text-lg text-slate-900">${item.item}</h3>
+                                </div>
+                                <div class="text-right">
+                                    <span class="block font-bold text-lg text-slate-800">${item.cost.toLocaleString()} 원</span>
+                                    <span class="text-xs text-slate-400">/ 월</span>
+                                </div>
+                            </div>
+                            <p class="text-sm text-slate-600 pl-2 border-l-2 border-slate-200 group-hover:border-blue-400 transition-colors">${item.desc}</p>
+                        </div>
+                    `;
+                });
+
+                html += `
+                        </div>
+                        <div class="bg-slate-900 text-white p-6">
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="text-slate-300">월 합계 (Total Monthly)</span>
+                                <span class="text-2xl font-bold text-emerald-400">${data.total.toLocaleString()} 원</span>
+                            </div>
+                            <div class="flex justify-between items-center text-sm pt-4 border-t border-slate-700 mt-4">
+                                <span class="text-slate-400">6개월 계약 시 총 예상 비용</span>
+                                <span class="font-mono text-slate-200">${total6Months.toLocaleString()} 원</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-blue-50 border border-blue-100 rounded-xl p-5 flex items-start gap-4">
+                        <div class="text-2xl">💡</div>
+                        <div>
+                            <h4 class="font-bold text-blue-900 mb-1">특별 혜택 (Special Offer)</h4>
+                            <p class="text-sm text-blue-700">6개월 계약 체결 시, <strong>초기 채널 리뉴얼 및 AI 아바타 세팅비(약 300만원 상당)</strong>를 전액 면제해 드립니다.</p>
+                        </div>
+                    </div>
+                `;
+
+                container.innerHTML = html;
+            },
+
+            renderROI(container) {
+                const data = this.data.roi;
+                const monthlySave = data.traditionalCost - data.aiCost;
+                
+                container.innerHTML = `
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                            <h3 class="font-bold text-slate-700 mb-4 text-center">월간 운영 비용 비교</h3>
+                            <div class="chart-container">
+                                <canvas id="roiChart"></canvas>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-col gap-4">
+                            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex-1 flex flex-col justify-center">
+                                <span class="text-sm text-slate-500 font-medium mb-1">월 절감액 (Monthly Savings)</span>
+                                <div class="text-4xl font-black text-emerald-500 mb-2">${monthlySave.toLocaleString()} 원</div>
+                                <div class="w-full bg-slate-100 rounded-full h-2 mb-4">
+                                    <div class="bg-emerald-500 h-2 rounded-full" style="width: 89%"></div>
+                                </div>
+                                <p class="text-sm text-slate-600">
+                                    기존 뉴스룸 운영비의 <strong class="text-slate-900">89%</strong>를 절약할 수 있습니다.
+                                </p>
+                            </div>
+
+                            <div class="bg-slate-900 text-white p-6 rounded-2xl shadow-sm border border-slate-700">
+                                <div class="flex justify-between items-center mb-4">
+                                    <span class="text-slate-300">계약 기간 시뮬레이션</span>
+                                    <select id="durationSelect" onchange="app.updateROICalc(this.value)" class="bg-slate-700 text-white text-sm rounded px-2 py-1 border-none focus:ring-2 focus:ring-blue-500">
+                                        <option value="6">6개월</option>
+                                        <option value="12">1년</option>
+                                        <option value="24">2년</option>
+                                    </select>
+                                </div>
+                                <div class="text-right">
+                                    <span class="text-xs text-slate-400 block mb-1">총 누적 절감액</span>
+                                    <span id="totalSavingsDisplay" class="text-3xl font-bold text-white">${(monthlySave * 6).toLocaleString()} 원</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                        <h4 class="font-bold text-slate-800 mb-3">💰 절감된 비용으로 할 수 있는 것들</h4>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div class="p-4 bg-slate-50 rounded-lg text-center">
+                                <div class="text-2xl mb-2">📢</div>
+                                <div class="font-bold text-sm text-slate-700">공격적 마케팅</div>
+                                <div class="text-xs text-slate-500 mt-1">월 500만명 도달 가능</div>
+                            </div>
+                            <div class="p-4 bg-slate-50 rounded-lg text-center">
+                                <div class="text-2xl mb-2">🎁</div>
+                                <div class="font-bold text-sm text-slate-700">VIP 이벤트</div>
+                                <div class="text-xs text-slate-500 mt-1">호텔 세미나 개최</div>
+                            </div>
+                            <div class="p-4 bg-slate-50 rounded-lg text-center">
+                                <div class="text-2xl mb-2">🚗</div>
+                                <div class="font-bold text-sm text-slate-700">회사 자산 증대</div>
+                                <div class="text-xs text-slate-500 mt-1">현금 유동성 확보</div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                setTimeout(() => {
+                    const ctx = document.getElementById('roiChart').getContext('2d');
+                    if (this.state.roiChart) this.state.roiChart.destroy();
+                    
+                    this.state.roiChart = new Chart(ctx, {
+                        type: 'bar',
+                        data: {
+                            labels: ['기존 뉴스룸 (5인)', 'AI 하이브리드 (1인)'],
+                            datasets: [{
+                                label: '월 운영 비용 (원)',
+                                data: [data.traditionalCost, data.aiCost],
+                                backgroundColor: ['#94a3b8', '#10b981'],
+                                borderRadius: 8,
+                                barPercentage: 0.6
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: {
+                                    callbacks: {
+                                        label: function(context) {
+                                            return context.parsed.y.toLocaleString() + ' 원';
+                                        }
+                                    }
+                                }
+                            },
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    grid: { display: true, color: '#f1f5f9' },
+                                    ticks: {
+                                        callback: function(value) {
+                                            return value / 10000 + '만';
+                                        }
+                                    }
+                                },
+                                x: { grid: { display: false } }
+                            }
+                        }
+                    });
+                }, 100);
+            },
+
+            updateROICalc(months) {
+                const monthlySave = this.data.roi.traditionalCost - this.data.roi.aiCost;
+                const total = monthlySave * parseInt(months);
+                document.getElementById('totalSavingsDisplay').innerText = total.toLocaleString() + ' 원';
+            },
+
+            renderStrategy(container) {
+                const data = this.data.strategy;
+                let html = `
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                `;
+                
+                data.personas.forEach(p => {
+                    html += `
+                        <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm card-hover">
+                            <div class="flex items-center gap-3 mb-4">
+                                <div class="w-10 h-10 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold text-lg">${p.name[0]}</div>
+                                <h3 class="font-bold text-lg text-slate-800">${p.name}</h3>
+                            </div>
+                            <div class="space-y-3">
+                                <div class="flex justify-between text-sm border-b border-slate-100 pb-2">
+                                    <span class="text-slate-500">관심사</span>
+                                    <span class="font-medium text-slate-800">${p.focus}</span>
+                                </div>
+                                <div class="flex justify-between text-sm">
+                                    <span class="text-slate-500">Hook Point</span>
+                                    <span class="font-bold text-blue-600">${p.hook}</span>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                html += `
+                    </div>
+                    <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                        <h3 class="font-bold text-slate-800 mb-4 flex items-center gap-2">
+                            <span>📅</span> 주간 콘텐츠 스케줄
+                        </h3>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                `;
+
+                data.schedule.forEach(item => {
+                    // Update color logic to match the new schedule
+                    let colorClass = 'bg-slate-50 text-slate-700 border-slate-200';
+                    if(item.type === 'Shorts') colorClass = 'bg-indigo-50 text-indigo-700 border-indigo-100';
+                    if(item.type === 'Long') colorClass = 'bg-blue-50 text-blue-700 border-blue-100';
+                    if(item.type === 'AI Q&A') colorClass = 'bg-purple-50 text-purple-700 border-purple-100'; // Added color for new AI Q&A type
+                    
+                    html += `
+                        <div class="border rounded-lg p-5 flex flex-col h-full ${colorClass}">
+                            <span class="text-xs font-bold opacity-70 mb-1">${item.day}</span>
+                            <span class="text-xs font-black uppercase tracking-wide mb-3 bg-white bg-opacity-60 px-2 py-1 rounded w-fit">${item.type}</span>
+                            <p class="text-sm font-bold leading-relaxed">${item.content}</p>
+                        </div>
+                    `;
+                });
+
+                html += `</div></div>`;
+                container.innerHTML = html;
+            },
+
+            renderProcess(container) {
+                const data = this.data.process;
+                let html = `
+                    <div class="relative">
+                        <div class="absolute left-4 md:left-1/2 top-0 bottom-0 w-0.5 bg-slate-200"></div>
+                        <div class="space-y-8">
+                `;
+
+                data.steps.forEach((step, index) => {
+                    const isLeft = index % 2 === 0;
+                    const alignClass = isLeft ? 'md:flex-row' : 'md:flex-row-reverse';
+                    const marginClass = isLeft ? 'md:pr-12' : 'md:pl-12';
+
+                    html += `
+                        <div class="relative flex items-center ${alignClass}">
+                            <div class="hidden md:block w-1/2"></div>
+                            <div class="absolute left-4 md:left-1/2 transform -translate-x-1/2 w-8 h-8 rounded-full bg-blue-600 border-4 border-white shadow-sm z-10 flex items-center justify-center text-xs font-bold text-white">
+                                ${index + 1}
+                            </div>
+                            <div class="w-full md:w-1/2 pl-12 md:pl-0 ${marginClass}">
+                                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm card-hover">
+                                    <span class="text-xs font-bold text-blue-500 mb-1 block">Step ${step.step}</span>
+                                    <h3 class="font-bold text-lg text-slate-800 mb-1">${step.title}</h3>
+                                    <p class="text-sm text-slate-600">${step.desc}</p>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                html += `
+                    </div></div>
+                    
+                    <div class="mt-12 bg-slate-50 rounded-xl p-6 border border-slate-200 text-center">
+                        <h4 class="font-bold text-slate-800 mb-2">CEO 업무 가이드</h4>
+                        <p class="text-slate-600 text-sm mb-4">대표님은 매일 10분만 투자하세요.</p>
+                        <div class="inline-flex items-center gap-2 bg-white px-4 py-2 rounded-lg border border-slate-300 shadow-sm flex-wrap justify-center">
+                            <span class="text-2xl">📱</span>
+                            <span class="text-sm font-medium">카톡으로 "오늘의 주제" 전송</span>
+                            <span class="text-slate-400">→</span>
+                            <span class="text-sm font-bold text-blue-600">AI 시스템 자동화 (매일 숏폼 + 주말 Q&A)</span>
+                        </div>
+                    </div>
+                `;
+
+                container.innerHTML = html;
+            }
+        };
+
+        // Initialize App
+        document.addEventListener('DOMContentLoaded', () => {
+            app.init();
+        });
+    </script>
+</body>
+</html>
